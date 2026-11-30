@@ -79,5 +79,15 @@ CREATE POLICY "Users can insert own settings" ON settings
 CREATE POLICY "Users can update own settings" ON settings
   FOR UPDATE USING (auth.uid() = user_id);
 
+-- Voice + Claude sorting fields (Nov 2026)
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS note TEXT;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS due_label TEXT;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS score DOUBLE PRECISION NOT NULL DEFAULT 50;
+CREATE INDEX IF NOT EXISTS tasks_user_status_idx ON tasks (user_id, status);
+
+-- Signed-out visitors need no table access
+REVOKE ALL ON tasks FROM anon;
+REVOKE ALL ON settings FROM anon;
+
 -- Success message
 SELECT 'Database schema created successfully!' as message;
