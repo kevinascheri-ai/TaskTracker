@@ -75,9 +75,41 @@ function parseJSON(text: string) {
   return JSON.parse(m[0])
 }
 
+// Your own Claude API key if set; otherwise Vercel AI Gateway, which deployed
+// functions reach with the project's automatic OIDC token (no key to manage).
+function pickProvider(req: Request) {
+  const key = process.env.ANTHROPIC_API_KEY
+  if (key) {
+    return { kind: 'anthropic', url: 'https://api.anthropic.com/v1/messages', headers: { 'x-api-key': key } as Record<string, string>, model: process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5' }
+  }
+  const token = process.env.AI_GATEWAY_API_KEY || req.headers.get('x-vercel-oidc-token') || process.env.VERCEL_OIDC_TOKEN
+  if (token) {
+    return { kind: 'gateway', url: 'https://ai-gateway.vercel.sh/v1/messages', headers: { authorization: `Bearer ${token}` } as Record<string, string>, model: process.env.GATEWAY_MODEL || 'anthropic/claude-haiku-5.5' }
+  }
+  return null
+}
+
+// Health check: which provider is wired up, and whether AI Gateway accepts the token.
+// Reports no balances or user data.
+export async function GET(req: Request) {
+  const provider = pickProvider(req)
+  let gateway: string | undefined
+  if (provider?.kind === 'gateway') {
+    try {
+      const r = await fetch('https://ai-gateway.vercel.sh/v1/credits', { headers: provider.headers })
+      if (r.ok) {
+        const c = await r.json().catch(() => ({}))
+        const left = Number(c?.balance || 0) + Number(c?.token_pass?.remaining || 0)
+        gateway = left > 0 ? 'ok' : 'no_credits'
+      } else gateway = `rejected_${r.status}`
+    } catch { gateway = 'unreachable' }
+  }
+  return json({ ready: !!provider, provider: provider?.kind || null, model: provider?.model || null, gateway })
+}
+
 export async function POST(req: Request) {
-  const apiKey = process.env.ANTHROPIC_API_KEY
-  if (!apiKey) {
+  const provider = pickProvider(req)
+  if (!provider) {
     return json({ error: 'missing_key', message: 'Add ANTHROPIC_API_KEY in Vercel, then redeploy.' }, 503)
   }
 
@@ -105,15 +137,11 @@ export async function POST(req: Request) {
   if (mode === 'rerank' && tasks.length < 2) return json({ ranked: [] })
 
   const prompt = mode === 'dump' ? dumpPrompt(text, tasks, today) : rerankPrompt(tasks, today)
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
+  const res = await fetch(provider.url, {
     method: 'POST',
-    headers: {
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
-      'content-type': 'application/json',
-    },
+    headers: { ...provider.headers, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({
-      model: process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5',
+      model: provider.model,
       max_tokens: 2500,
       system: 'You organize a busy person\'s spoken to-do lists. You reply with valid JSON only.',
       messages: [{ role: 'user', content: prompt }],
@@ -123,8 +151,11 @@ export async function POST(req: Request) {
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
     const type = err?.error?.type || ''
-    const code = res.status === 401 ? 'bad_key' : res.status === 429 || type === 'rate_limit_error' ? 'rate_limited' : res.status === 529 ? 'overloaded' : 'claude_error'
-    console.error('Claude API error', res.status, type, err?.error?.message)
+    const code = res.status === 401 || res.status === 403 ? 'bad_key'
+      : res.status === 402 || /credit|insufficient|billing/i.test(type) ? 'no_credits'
+      : res.status === 429 || type === 'rate_limit_error' ? 'rate_limited'
+      : res.status === 529 ? 'overloaded' : 'claude_error'
+    console.error('Claude API error', provider.kind, res.status, type, err?.error?.message)
     return json({ error: code, message: err?.error?.message || 'Claude request failed.' }, 502)
   }
 

@@ -52,7 +52,8 @@ function naiveSplit(text: string): AddItem[] {
 function errorNote(code?: string) {
   switch (code) {
     case 'missing_key': return 'add your Claude API key for smart sorting'
-    case 'bad_key': return 'your Claude API key was rejected'
+    case 'bad_key': return 'Claude access was rejected'
+    case 'no_credits': return 'Vercel AI Gateway is out of credits'
     case 'rate_limited':
     case 'overloaded': return 'Claude is busy'
     case 'signed_out': return 'sign in again for smart sorting'
