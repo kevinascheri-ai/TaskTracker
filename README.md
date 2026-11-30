@@ -1,68 +1,35 @@
-# Task Tracker
+# Up next
 
-A keyboard-first daily task tracker with an extreme sports aesthetic. Bold, fast, no BS.
+A voice-first task tracker. Tap the big mic, ramble about what you need to do, and Claude splits it into tasks and ranks them into Now, Soon, Later and Someday.
 
-## Quick Start
+## Using it
+
+- **Mic (bottom center):** tap, talk, tap again. In Safari on iPhone and in Chrome on a computer it records in one tap. Home-screen web apps on iPhone can't use web speech, so open it in a Safari tab for one-tap voice (or use the keyboard mic in the Type box).
+- **Finish a task:** tap its circle or swipe it right. Swipe left to delete. Undo appears in the strip above the mic.
+- **Tap a task** to move it, change its priority, edit or delete it.
+- **Rank:** asks Claude to re-sort the whole list.
+- **Ring:** tasks finished today. Set your time zone and when a new day starts in Settings.
+- **Desktop keys:** Space talks, N types, Esc closes.
+
+## Setup
+
+Environment variables (Vercel → Project → Settings → Environment Variables):
+
+| Key | What it is |
+|-----|-----|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key |
+| `ANTHROPIC_API_KEY` | Your Claude API key (console.anthropic.com). Without it, dumps are split by sentence. |
+| `ALLOWED_EMAILS` | Comma-separated accounts allowed to use Claude sorting. Empty = every signed-in account. |
+| `ANTHROPIC_MODEL` | Optional. Defaults to `claude-haiku-5-5`. |
+
+Database: run `supabase-schema.sql` in the Supabase SQL editor.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000)
+## Tech
 
-## How It Works
-
-### Daily Lists
-- Each day has its own task list
-- Incomplete tasks **carry over** to the next day automatically
-- Past days are **read-only** — review what you crushed
-
-### Keyboard Shortcuts
-
-| Key | Action |
-|-----|--------|
-| `N` or `A` | Add new task |
-| `J` / `K` | Navigate up/down |
-| `X` or `Space` | Toggle complete |
-| `E` or `Enter` | Edit task |
-| `D` or `Backspace` | Delete task |
-| `1` `2` `3` `4` | Set priority P0-P3 |
-| `⌘↑` / `⌘↓` | Reorder task |
-| `Esc` | Close modal / deselect |
-
-### Priority Levels
-- **P0** - Critical (red)
-- **P1** - High (orange)  
-- **P2** - Normal (cyan)
-- **P3** - Low (gray)
-
-## Features
-
-✅ Day-based task management  
-✅ Auto carryover for incomplete tasks  
-✅ Modal-based add/edit (no inline clutter)  
-✅ Full keyboard navigation  
-✅ Visual priority badges  
-✅ Completed tasks grouped separately  
-✅ Celebration mode toggle 🔥
-
-## Tech Stack
-
-- Next.js 14+ (App Router)
-- TypeScript
-- Tailwind CSS
-- localStorage (IndexedDB-ready interface)
-
-## Design
-
-Extreme sports-inspired aesthetic:
-- High contrast dark theme
-- Neon accent colors
-- Bold condensed typography (Bebas Neue)
-- Angular/geometric UI elements
-- No fluff, pure function
-
----
-
-Press `N` to start. Get it done.
+Next.js (App Router), Supabase (auth + Postgres with row-level security), Claude API via a server route (`/api/sort`) that checks the signed-in user before calling Claude, Web Speech API for dictation.
